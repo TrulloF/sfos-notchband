@@ -40,6 +40,11 @@ EDITS = {
         (r'(&& _tabView\._page\.orientation == Orientation\.Portrait)\n',
          r'\1 && ' + NOT_SHIFTED.format(p="_tabView._page") + ' ' + TAG + '\n', 1),
     ],
+    "private/PageStackIndicator.qml": [
+        (r'(\n +\? root\._effectiveHeight : )0(\n    \} \])',
+         r'\1(_page && _page.orientation == Orientation.Portrait && _page._notchBandMargin > 0'
+         r' ? _page._notchBandMargin : 0) ' + TAG + r'\2', 1),
+    ],
     "private/PulleyMenuBase.qml": [
         (r'(_isPullDownMenu && Screen\.hasCutouts && _page && _page\.isPortrait)\)',
          r'\1 && ' + NOT_SHIFTED.format(p="_page") + ') ' + TAG, 1),

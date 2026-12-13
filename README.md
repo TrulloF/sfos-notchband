@@ -6,7 +6,7 @@ Hides the notch of the Jolla C2 / J2 (Sailfish OS 5.2) behind a black band, swit
 
 1. **Lipstick** (`/usr/share/lipstick-jolla-home-qt5/compositor.qml`): `band.qml` is inserted after the AppLayer, between `// notchband begin/end` markers. It is a black rectangle of `Screen.topCutout.height` along the physical top edge, shown only while an app is open. It sits under the top menu, launcher and lock screen and fades with the app when swiping it away.
 2. **Top menu toggle**: `notchband.json` and `EnableSwitch.qml` in `/usr/share/jolla-settings/`. The switch writes the dconf key `/desktop/lipstick-jolla-home/notchband/enabled`; everything follows it live, without a restart.
-3. **Silica** (`silica_patch.py`, `/usr/lib64/qt5/qml/Sailfish/Silica`): while the band is on, portrait pages with the default `CutoutMode.AvoidLandscapeCutout` become `topCutout.height` shorter and move below the band (the same method Silica uses in landscape). PageHeader, DialogHeader, TabBar and the pull-down menu then skip their own cutout spacing. The setting is read once per app in `ApplicationWindow.qml`. Every edit must match exactly, otherwise nothing is written.
+3. **Silica** (`silica_patch.py`, `/usr/lib64/qt5/qml/Sailfish/Silica`): while the band is on, portrait pages with the default `CutoutMode.AvoidLandscapeCutout` become `topCutout.height` shorter and move below the band (the same method Silica uses in landscape). PageHeader, DialogHeader, TabBar and the pull-down menu then skip their own cutout spacing, and the page-stack (swipe) indicators move down with the page. The setting is read once per app in `ApplicationWindow.qml`. Every edit must match exactly, otherwise nothing is written.
 
 Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen.
 
@@ -33,6 +33,6 @@ It removes the marked band lines and the toggle and restores the Silica backups 
 
 ## Testing a Silica change before installing
 
-`tools/test.qml` runs with `qmlscene` against a patched copy of the Silica module (`QML2_IMPORT_PATH`), so a mistake cannot break the installed apps or the home screen. It logs the page position and margins.
+`tools/test.qml` runs with `qmlscene` against a patched copy of the Silica module (`QML2_IMPORT_PATH`), so a mistake cannot break the installed apps or the home screen. It logs the page position and margins. `tools/test-indicator.qml` pushes a second page and logs where the back indicator sits.
 
 Tested with sailfishsilica-qt5 1.2.157 and lipstick-jolla-home-qt5 1.27.18.2 (Sailfish OS 5.2.0.22).
