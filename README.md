@@ -6,9 +6,11 @@ Hides the notch of the Jolla C2 / J2 (Sailfish OS 5.2) behind a black band, swit
 
 1. **Lipstick** (`/usr/share/lipstick-jolla-home-qt5/compositor.qml`): `band.qml` is inserted after the AppLayer, between `// notchband begin/end` markers. It is a black rectangle of `Screen.topCutout.height` along the physical top edge, shown only while an app is open. It sits under the top menu, launcher and lock screen and fades with the app when swiping it away.
 2. **Top menu toggle**: `notchband.json` and `EnableSwitch.qml` in `/usr/share/jolla-settings/`. The switch writes the dconf key `/desktop/lipstick-jolla-home/notchband/enabled`; everything follows it live, without a restart.
-3. **Silica** (`silica_patch.py`, `/usr/lib64/qt5/qml/Sailfish/Silica`): while the band is on, portrait pages with the default `CutoutMode.AvoidLandscapeCutout` become `topCutout.height` shorter and move below the band (the same method Silica uses in landscape). PageHeader, DialogHeader, TabBar and the pull-down menu then skip their own cutout spacing, and the page-stack (swipe) indicators move down with the page. The setting is read once per app in `ApplicationWindow.qml`. Every edit must match exactly, otherwise nothing is written.
+3. **Silica** (`silica_patch.py`, `/usr/lib64/qt5/qml/Sailfish/Silica`): while the band is on, portrait pages with the default `CutoutMode.AvoidLandscapeCutout` become `topCutout.height` shorter and move below the band (the same method Silica uses in landscape). PageHeader, DialogHeader, TabBar and the pull-down menu then skip their own cutout spacing, and the page-stack (swipe) indicators move down with the page. Some apps (e.g. harbour-dwd) give their page `anchors.fill: parent`, which blocks Silica's placement; while the band is on, that fill is dropped so these pages are shifted too (in portrait Silica gives them the same size). A page can opt out by declaring `property bool _notchBandKeepFill: true`. The setting is read once per app in `ApplicationWindow.qml`. Every edit must match exactly, otherwise nothing is written.
 
 4. **Terminal** (fingerterm, `/usr/share/fingerterm/Main.qml`, also done by `silica_patch.py`): fingerterm already keeps its text below the notch, but its menu button sat in the top right corner under the band. While the band is on it moves down by the notch height. Skipped if fingerterm is not installed; restored by `uninstall.sh` like the Silica files.
+
+5. **Paint** (harbour-paint, `pages/Paint.qml`, also done by `silica_patch.py`): its page fills the whole window and keeps doing so (`_notchBandKeepFill`). Instead the toolbar, its background, the layer name and the child-mode lock icon move down by the band height. The canvas keeps its size, so saved images are the same with and without the band. Skipped if Paint is not installed.
 
 Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen.
 
@@ -23,7 +25,7 @@ ssh defaultuser@<phone> "sh ~/notchband/restart-lipstick.sh"   # first install o
 
 Then add "Notch ausblenden" in Settings → Top menu, and restart open apps.
 
-`install.sh` can be run again at any time; rerun it after every OS update, which replaces the patched files.
+`install.sh` can be run again at any time; files patched by an older version are patched again from their saved originals; rerun it after every OS update, which replaces the patched files.
 
 ## Uninstall
 
@@ -35,6 +37,6 @@ It removes the marked band lines and the toggle and restores the Silica backups 
 
 ## Testing a Silica change before installing
 
-`tools/test.qml` runs with `qmlscene` against a patched copy of the Silica module (`QML2_IMPORT_PATH`), so a mistake cannot break the installed apps or the home screen. It logs the page position and margins. `tools/test-indicator.qml` pushes a second page and logs where the back indicator sits.
+`tools/test.qml` runs with `qmlscene` against a patched copy of the Silica module (`QML2_IMPORT_PATH`), so a mistake cannot break the installed apps or the home screen. It logs the page position and margins. `tools/test-indicator.qml` pushes a second page and logs where the back indicator sits; `tools/test-fill.qml` compares a normal page with one that sets `anchors.fill` (start it from the folder that also holds `TestPage.qml`).
 
 Tested with sailfishsilica-qt5 1.2.157 and lipstick-jolla-home-qt5 1.27.18.2 (Sailfish OS 5.2.0.22).

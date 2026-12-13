@@ -21,8 +21,20 @@ EDITS = {
     ],
     "Page.qml": [
         (r'(\n    property int cutoutMode: __silica_applicationwindow_instance\.defaultPageCutoutMode\n)',
-         r'\1    readonly property real _notchBandMargin: (__silica_applicationwindow_instance._notchBandEnabled === true'
+         # _notchBandHeight: the band covers this page's top. _notchBandMargin: the page is shifted below it.
+         # A page that sets anchors.fill itself (e.g. harbour-dwd) would block the shift, so while the band is on
+         # the fill is dropped and Silica's own placement applies (same size in portrait). A page that declares
+         # "property bool _notchBandKeepFill: true" keeps it, is not shifted and keeps the normal cutout spacing
+         # (declared by the app, so the app still loads with an unpatched Silica after an OS update).
+         r'\1    readonly property real _notchBandHeight: (__silica_applicationwindow_instance._notchBandEnabled === true'
          r' && (cutoutMode & CutoutMode.AvoidLandscapeCutout) && Screen.hasCutouts) ? Screen.topCutout.height : 0 '
+         + TAG + '\n'
+         r'    readonly property real _notchBandMargin: anchors.fill ? 0 : _notchBandHeight ' + TAG + '\n'
+         r'    function _notchBandUnfill() { if (_notchBandHeight > 0 && anchors.fill && page._notchBandKeepFill !== true) {'
+         r' anchors.fill = undefined; width = Qt.binding(function() { return orientationState.width });'
+         r' height = Qt.binding(function() { return orientationState.height }) } } ' + TAG + '\n'
+         r'    on_NotchBandHeightChanged: _notchBandUnfill() ' + TAG + '\n'
+         r'    property QtObject _notchBandInit: QtObject { Component.onCompleted: page._notchBandUnfill() } '
          + TAG + '\n', 1),
         (r"(name: 'Portrait'\n(?:.*\n){0,10}?)( +)height: page\._verticalDimension\n +verticalCenterOffset: 0\n",
          r'\1\2height: page._verticalDimension - page._notchBandMargin ' + TAG + '\n'
@@ -44,8 +56,8 @@ EDITS = {
     ],
     "private/PageStackIndicator.qml": [
         (r'(\n +\? root\._effectiveHeight : )0(\n    \} \])',
-         r'\1(_page && _page.orientation == Orientation.Portrait && _page._notchBandMargin > 0'
-         r' ? _page._notchBandMargin : 0) ' + TAG + r'\2', 1),
+         r'\1(_page && _page.orientation == Orientation.Portrait && _page._notchBandHeight > 0'
+         r' ? _page._notchBandHeight : 0) ' + TAG + r'\2', 1),
     ],
     "private/PulleyMenuBase.qml": [
         (r'(_isPullDownMenu && Screen\.hasCutouts && _page && _page\.isPortrait)\)',
@@ -53,6 +65,7 @@ EDITS = {
     ],
 }
 
+PAGE_MARGIN = "(page._notchBandHeight || 0)"  # set by the Page.qml edit above while the band is on
 BAND_ON = "_notchBandConfig && page._notchBandConfig.value === true"
 
 APP_EDITS = {
@@ -66,6 +79,19 @@ APP_EDITS = {
         (r'(\n( +)// top right corner menu button\n +x: window\.width - width\n)',
          r'\1\2y: (page.orientation == Qt.PortraitOrientation && page.' + BAND_ON + ') ? page.notch : 0 '
          + TAG + '\n', 1),
+    ]),
+    # Paint: its Page fills the window (anchors.fill); keep that, so the canvas keeps its size and saved images
+    # do not depend on the band setting, and move the top items below the band instead.
+    "/usr/share/harbour-paint/qml/pages/Paint.qml": ("harbour-paint", [
+        (r'(\n( +)id: page\n)', r'\1\2property bool _notchBandKeepFill: true ' + TAG + '\n', 1),
+        (r'(\n( +)anchors\.top: page\.top\n(?= +onShowMessage:))',
+         r'\1\2anchors.topMargin: ' + PAGE_MARGIN + ' ' + TAG + '\n', 1),
+        (r'(\n( +)anchors\.top: page\.top\n(?= +width: page\.width\n))',
+         r'\1\2anchors.topMargin: ' + PAGE_MARGIN + ' ' + TAG + '\n', 1),
+        (r'(\n( +)id: layersNameLabel\n)',
+         r'\1\2anchors.topMargin: Theme.paddingMedium + ' + PAGE_MARGIN + ' ' + TAG + '\n', 1),
+        (r'(\n( +)anchors\.margins: Theme\.paddingLarge\n(?= +visible: showChilsPlayModeIcon\.running))',
+         r'\1\2anchors.topMargin: Theme.paddingLarge + ' + PAGE_MARGIN + ' ' + TAG + '\n', 1),
     ]),
 }
 
@@ -91,14 +117,23 @@ def targets():
 def install():
     new = {}
     for rel, path, package, edits in targets():
-        text = open(path, newline="").read()
+        current = text = open(path, newline="").read()
         if "notchband" in text:
-            print("already patched:", rel)
-            continue
+            # patched before: patch the saved original again, so changed edits reach installed files
+            if not os.path.exists(backup_name(path, package)):
+                print("already patched, no backup for this %s version, left alone:" % package, rel)
+                continue
+            text = open(backup_name(path, package), newline="").read()
+        crlf = "\r\n" in text  # e.g. harbour-paint; edit with \n, write back as it was
+        text = text.replace("\r\n", "\n")
         for pattern, repl, count in edits:
             text, n = re.subn(pattern, repl, text)
             if n != count:
                 sys.exit("edit did not match in %s (%d of %d): %s\nnothing changed" % (rel, n, count, pattern))
+        text = text.replace("\n", "\r\n") if crlf else text
+        if text == current:
+            print("up to date:", rel)
+            continue
         new[path] = (text, rel, package)
     for path, (text, rel, package) in new.items():
         if not os.path.exists(backup_name(path, package)):
