@@ -1,0 +1,14 @@
+{
+    "entries": [
+        {
+            "path": "system_settings/look_and_feel/topmenu/notchband/enable_switch",
+            "type": "custom",
+            "title": "Notch ausblenden",
+            "icon": "image://theme/icon-m-device-portrait",
+            "params": {
+                "source": "/usr/share/jolla-settings/pages/notchband/EnableSwitch.qml",
+                "type": "grid"
+            }
+        }
+    ]
+}
