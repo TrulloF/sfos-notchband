@@ -8,6 +8,8 @@ Hides the notch of the Jolla C2 / J2 (Sailfish OS 5.2) behind a black band, swit
 2. **Top menu toggle**: `notchband.json` and `EnableSwitch.qml` in `/usr/share/jolla-settings/`. The switch writes the dconf key `/desktop/lipstick-jolla-home/notchband/enabled`; everything follows it live, without a restart.
 3. **Silica** (`silica_patch.py`, `/usr/lib64/qt5/qml/Sailfish/Silica`): while the band is on, portrait pages with the default `CutoutMode.AvoidLandscapeCutout` become `topCutout.height` shorter and move below the band (the same method Silica uses in landscape). PageHeader, DialogHeader, TabBar and the pull-down menu then skip their own cutout spacing, and the page-stack (swipe) indicators move down with the page. The setting is read once per app in `ApplicationWindow.qml`. Every edit must match exactly, otherwise nothing is written.
 
+4. **Terminal** (fingerterm, `/usr/share/fingerterm/Main.qml`, also done by `silica_patch.py`): fingerterm already keeps its text below the notch, but its menu button sat in the top right corner under the band. While the band is on it moves down by the notch height. Skipped if fingerterm is not installed; restored by `uninstall.sh` like the Silica files.
+
 Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen.
 
 ## Install

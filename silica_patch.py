@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 # Notch band support for Silica pages. Run as root: python3 silica_patch.py install|uninstall [root_dir]
 # Every edit must match its expected count, otherwise nothing is written.
+# Also patches a few non-Silica apps (APP_EDITS) that place items under the band; an app that is not
+# installed is skipped. APP_ROOT (environment) prefixes their paths, for testing on a copy.
 import os, re, shutil, subprocess, sys
 
 ROOT = sys.argv[2] if len(sys.argv) > 2 else "/usr/lib64/qt5/qml/Sailfish/Silica"
@@ -51,19 +53,44 @@ EDITS = {
     ],
 }
 
-def version():
+BAND_ON = "_notchBandConfig && page._notchBandConfig.value === true"
+
+APP_EDITS = {
+    # Terminal: the menu button sits in the top right corner, under the band
+    "/usr/share/fingerterm/Main.qml": ("fingerterm", [
+        (r'(\n( +)property QtObject _cutoutConfig\n)',
+         r'\1\2property QtObject _notchBandConfig ' + TAG + '\n', 1),
+        (r"(\n( +)_cutoutConfig = Qt\.createQmlObject\(.*\n.*\n)",
+         r"""\1\2_notchBandConfig = Qt.createQmlObject("import Nemo.Configuration 1.0; ConfigurationValue { key: '"""
+         + KEY + r"""'; defaultValue: false }", page, 'ConfigurationValue') """ + TAG + "\n", 1),
+        (r'(\n( +)// top right corner menu button\n +x: window\.width - width\n)',
+         r'\1\2y: (page.orientation == Qt.PortraitOrientation && page.' + BAND_ON + ') ? page.notch : 0 '
+         + TAG + '\n', 1),
+    ]),
+}
+
+def version(package):
     try:
-        return subprocess.check_output(["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}", "sailfishsilica-qt5"]).decode()
+        return subprocess.check_output(["rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}", package]).decode()
     except Exception:
         return "unknown"
 
-def backup_name(path):
-    return path + ".notchband-orig-" + version()
+def backup_name(path, package):
+    return path + ".notchband-orig-" + version(package)
+
+def targets():
+    """(shown name, path, package, edits) for every file to patch; apps that are not installed are left out."""
+    for rel, edits in EDITS.items():
+        yield rel, os.path.join(ROOT, rel), "sailfishsilica-qt5", edits
+    app_root = os.environ.get("APP_ROOT", "")
+    for abs_path, (package, edits) in APP_EDITS.items():
+        path = app_root + abs_path
+        if os.path.exists(path):
+            yield path, path, package, edits
 
 def install():
     new = {}
-    for rel, edits in EDITS.items():
-        path = os.path.join(ROOT, rel)
+    for rel, path, package, edits in targets():
         text = open(path, newline="").read()
         if "notchband" in text:
             print("already patched:", rel)
@@ -72,27 +99,26 @@ def install():
             text, n = re.subn(pattern, repl, text)
             if n != count:
                 sys.exit("edit did not match in %s (%d of %d): %s\nnothing changed" % (rel, n, count, pattern))
-        new[path] = text
-    for path, text in new.items():
-        if not os.path.exists(backup_name(path)):
-            shutil.copy2(path, backup_name(path))
+        new[path] = (text, rel, package)
+    for path, (text, rel, package) in new.items():
+        if not os.path.exists(backup_name(path, package)):
+            shutil.copy2(path, backup_name(path, package))
         tmp = path + ".notchband-new"
         with open(tmp, "w", newline="\n") as f:
             f.write(text)
         shutil.copymode(path, tmp)
         os.replace(tmp, path)
-        print("patched:", os.path.relpath(path, ROOT))
+        print("patched:", rel)
 
 def uninstall():
-    for rel in EDITS:
-        path = os.path.join(ROOT, rel)
-        b = backup_name(path)
+    for rel, path, package, edits in targets():
+        b = backup_name(path, package)
         if "notchband" not in open(path).read():
             continue
         if os.path.exists(b):
             shutil.copy2(b, path)
             print("restored:", rel)
         else:
-            print("no backup for this Silica version, left alone:", rel)
+            print("no backup for this %s version, left alone:" % package, rel)
 
 {"install": install, "uninstall": uninstall}[sys.argv[1]]()
