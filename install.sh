@@ -22,8 +22,8 @@ install -D -m 644 "$HERE/notchband.json" /usr/share/jolla-settings/entries/notch
 install -D -m 644 "$HERE/EnableSwitch.qml" /usr/share/jolla-settings/pages/notchband/EnableSwitch.qml
 echo "top-menu toggle installed"
 
-# Apps started as root (File Browser (Root), Tide root) read root's dconf, which lacks the toggle key.
-# dconf first looks for $XDG_RUNTIME_DIR/dconf/profile (the root launchers use /run/user/0): give root
+# Apps started as root with root's environment (File Browser (Root)) read root's dconf, which lacks the toggle key.
+# dconf first looks for $XDG_RUNTIME_DIR/dconf/profile (its launcher uses /run/user/0): give root
 # the normal profile plus a one-key database as a lower layer, kept up to date by a defaultuser service
 # (root-sync.sh), so root sees the toggle (read at app start) and nothing else of defaultuser's settings.
 install -D -m 755 "$HERE/root-sync.sh" /usr/libexec/notchband/root-sync.sh
