@@ -1,0 +1,10 @@
+[Unit]
+Description=Notch band: share the toggle with apps started as root
+
+[Service]
+ExecStart=/bin/sh /usr/libexec/notchband/root-sync.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=user-session.target

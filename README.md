@@ -12,6 +12,8 @@ Hides the notch of the Jolla C2 / J2 (Sailfish OS 5.2) behind a black band, swit
 
 5. **Paint** (harbour-paint, `pages/Paint.qml`, also done by `silica_patch.py`): its page fills the whole window and keeps doing so (`_notchBandKeepFill`). Instead the toolbar, its background, the layer name and the child-mode lock icon move down by the band height. The canvas keeps its size, so saved images are the same with and without the band. Skipped if Paint is not installed.
 
+6. **Apps started as root** (File Browser (Root), Tide root): they read root's dconf, where the toggle key is not set, so they were not shifted. dconf first reads `$XDG_RUNTIME_DIR/dconf/profile`, and the root launchers use `/run/user/0`. `install.sh` writes `/etc/dconf/notchband-root.profile` (the normal profile plus a one-key database as a lower `file-db` layer) and a tmpfiles rule (`/etc/tmpfiles.d/notchband-root-dconf.conf`) that links it there at every boot. The one-key database (`~/.local/share/notchband/root.db`) is rebuilt by the defaultuser service `notchband-root-sync.service` (`root-sync.sh`, `dconf watch`) whenever the toggle changes. Root apps see the toggle as it was when they started, and only that key: the rest of defaultuser's settings stay out, so e.g. File Browser (Root) keeps its standard ambience colour. After `uninstall.sh`, stop the service with `systemctl --user stop notchband-root-sync` (as defaultuser) or reboot.
+
 Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen.
 
 ## Install
