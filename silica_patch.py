@@ -30,6 +30,10 @@ EDITS = {
          r' && (cutoutMode & CutoutMode.AvoidLandscapeCutout) && Screen.hasCutouts) ? Screen.topCutout.height : 0 '
          + TAG + '\n'
          r'    readonly property real _notchBandMargin: anchors.fill ? 0 : _notchBandHeight ' + TAG + '\n'
+         # _notchBandTop: the band covers the top whatever the cutout mode (also full-screen video pages);
+         # the page stack indicator moves below it.
+         r'    readonly property real _notchBandTop: (__silica_applicationwindow_instance._notchBandEnabled === true'
+         r' && Screen.hasCutouts) ? Screen.topCutout.height : 0 ' + TAG + '\n'
          r'    function _notchBandUnfill() { if (_notchBandHeight > 0 && anchors.fill && page._notchBandKeepFill !== true) {'
          r' anchors.fill = undefined; width = Qt.binding(function() { return orientationState.width });'
          r' height = Qt.binding(function() { return orientationState.height }) } } ' + TAG + '\n'
@@ -56,8 +60,8 @@ EDITS = {
     ],
     "private/PageStackIndicator.qml": [
         (r'(\n +\? root\._effectiveHeight : )0(\n    \} \])',
-         r'\1(_page && _page.orientation == Orientation.Portrait && _page._notchBandHeight > 0'
-         r' ? _page._notchBandHeight : 0) ' + TAG + r'\2', 1),
+         r'\1(_page && _page.orientation == Orientation.Portrait && _page._notchBandTop > 0'
+         r' ? _page._notchBandTop : 0) ' + TAG + r'\2', 1),
     ],
     "private/PulleyMenuBase.qml": [
         (r'(_isPullDownMenu && Screen\.hasCutouts && _page && _page\.isPortrait)\)',
