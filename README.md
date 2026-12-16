@@ -14,7 +14,7 @@ Hides the notch of the Jolla C2 / J2 (Sailfish OS 5.2) behind a black band, swit
 
 6. **Apps started as root with root's environment** (File Browser (Root), which runs `su -c` with `XDG_RUNTIME_DIR=/run/user/0`): they read root's dconf, where the toggle key is not set, so they were not shifted. dconf first reads `$XDG_RUNTIME_DIR/dconf/profile`, and that launcher uses `/run/user/0`. `install.sh` writes `/etc/dconf/notchband-root.profile` (the normal profile plus a one-key database as a lower `file-db` layer) and a tmpfiles rule (`/etc/tmpfiles.d/notchband-root-dconf.conf`) that links it there at every boot. The one-key database (`~/.local/share/notchband/root.db`) is rebuilt by the defaultuser service `notchband-root-sync.service` (`root-sync.sh`, `dconf watch`) whenever the toggle changes. Root apps see the toggle as it was when they started, and only that key: the rest of defaultuser's settings stay out, so e.g. File Browser (Root) keeps its standard ambience colour. After `uninstall.sh`, stop the service with `systemctl --user stop notchband-root-sync` (as defaultuser) or reboot. Not needed for root@tIDE: its launcher only calls setuid and keeps defaultuser's environment, so it reads defaultuser's dconf directly (toggle live, user ambience).
 
-Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen.
+Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen. On full-screen pages (`CutoutMode.FullScreen`) only the page-stack indicator moves below the band in portrait (Page property `_notchBandTop`, which ignores the cutout mode). Apps with full-screen content can read the dconf key themselves and lay out around the band, as the video players Flimmer and Mattscheibe do (margin of `Screen.topCutout.y + Screen.topCutout.height` on the band's side: left in Landscape, right in LandscapeInverted).
 
 ## Install
 
@@ -39,6 +39,8 @@ It removes the marked band lines and the toggle and restores the Silica backups 
 
 ## Testing a Silica change before installing
 
-`tools/test.qml` runs with `qmlscene` against a patched copy of the Silica module (`QML2_IMPORT_PATH`), so a mistake cannot break the installed apps or the home screen. It logs the page position and margins. `tools/test-indicator.qml` pushes a second page and logs where the back indicator sits; `tools/test-fill.qml` compares a normal page with one that sets `anchors.fill` (start it from the folder that also holds `TestPage.qml`).
+`tools/test.qml` runs with `qmlscene` against a patched copy of the Silica module (`QML2_IMPORT_PATH`), so a mistake cannot break the installed apps or the home screen. It logs the page position and margins. `tools/test-indicator.qml` pushes a second page and logs where the back indicator sits (`tools/test-indicator-fullscreen.qml` does the same for a `CutoutMode.FullScreen` page); `tools/test-fill.qml` compares a normal page with one that sets `anchors.fill` (start it from the folder that also holds `TestPage.qml`).
+
+A patched copy is made on the phone as defaultuser with `mkdir -p ~/nbtest/Sailfish && cp -r /usr/lib64/qt5/qml/Sailfish/Silica ~/nbtest/Sailfish/` and `APP_ROOT=/nonexistent python3 silica_patch.py install ~/nbtest/Sailfish/Silica` (the copy includes the saved originals, so changed edits are applied to them; `APP_ROOT` skips the app patches). Run the test with the session environment imported, `QT_LOGGING_TO_CONSOLE=1 QML2_IMPORT_PATH=/home/defaultuser/nbtest qmlscene tools/<test>.qml`, and redirect the output to a file before grepping it. Delete `~/nbtest` afterwards.
 
 Tested with sailfishsilica-qt5 1.2.157 and lipstick-jolla-home-qt5 1.27.18.2 (Sailfish OS 5.2.0.22).
