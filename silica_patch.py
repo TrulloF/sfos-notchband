@@ -54,6 +54,10 @@ EDITS = {
         (r'(verticalCenterOffset: dialog\.orientation == Orientation\.Portrait)\n',
          r'\1 && ' + NOT_SHIFTED.format(p="dialog") + ' ' + TAG + '\n', 2),
     ],
+    "RemorsePopup.qml": [
+        (r'(y: \(_page && _page\.orientation == Orientation\.Portrait)( \? Screen\.topCutout\.height : 0\))\n',
+         r'\1 && ' + NOT_SHIFTED.format(p="_page") + r'\2 ' + TAG + '\n', 1),
+    ],
     "private/TabBar.qml": [
         (r'(&& _tabView\._page\.orientation == Orientation\.Portrait)\n',
          r'\1 && ' + NOT_SHIFTED.format(p="_tabView._page") + ' ' + TAG + '\n', 1),
