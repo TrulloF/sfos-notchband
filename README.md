@@ -43,4 +43,4 @@ It removes the marked band lines and the toggle and restores the Silica backups 
 
 A patched copy is made on the phone as defaultuser with `mkdir -p ~/nbtest/Sailfish && cp -r /usr/lib64/qt5/qml/Sailfish/Silica ~/nbtest/Sailfish/` and `APP_ROOT=/nonexistent python3 silica_patch.py install ~/nbtest/Sailfish/Silica` (the copy includes the saved originals, so changed edits are applied to them; `APP_ROOT` skips the app patches). Run the test with the session environment imported, `QT_LOGGING_TO_CONSOLE=1 QML2_IMPORT_PATH=/home/defaultuser/nbtest qmlscene tools/<test>.qml`, and redirect the output to a file before grepping it. Delete `~/nbtest` afterwards.
 
-Tested with sailfishsilica-qt5 1.2.157 and lipstick-jolla-home-qt5 1.27.18.2 (Sailfish OS 5.2.0.22).
+Tested with sailfishsilica-qt5 1.2.157 and lipstick-jolla-home-qt5 1.27.18.4 (Sailfish OS 5.2.0.23).
