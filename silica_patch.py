@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Notch band support for Silica pages. Run as root: python3 silica_patch.py install|uninstall [root_dir]
+# Notch band support for Silica pages, and safe remorse (interrupted countdowns cancel). Run as root: python3 silica_patch.py install|uninstall [root_dir]
 # Every edit must match its expected count, otherwise nothing is written.
 # Also patches a few non-Silica apps (APP_EDITS) that place items under the band; an app that is not
 # installed is skipped. APP_ROOT (environment) prefixes their paths, for testing on a copy.
@@ -9,6 +9,10 @@ ROOT = sys.argv[2] if len(sys.argv) > 2 else "/usr/lib64/qt5/qml/Sailfish/Silica
 TAG = "// notchband"
 KEY = "/desktop/lipstick-jolla-home/notchband/enabled"
 NOT_SHIFTED = "!({p}._notchBandMargin > 0)"
+# Safe remorse, always active: Silica runs a remorse action at once when its countdown is interrupted
+# (page left, banner destroyed); these edits cancel it instead. Starting a second remorse in a grid still
+# triggers the first one (a deliberate second delete). The tag contains "notchband" for install/uninstall.
+SAFE = TAG + ": safe remorse, interruption cancels"
 
 EDITS = {
     "ApplicationWindow.qml": [
@@ -57,6 +61,18 @@ EDITS = {
     "RemorsePopup.qml": [
         (r'(y: \(_page && _page\.orientation == Orientation\.Portrait)( \? Screen\.topCutout\.height : 0\))\n',
          r'\1 && ' + NOT_SHIFTED.format(p="_page") + r'\2 ' + TAG + '\n', 1),
+        # safe remorse (always on, not tied to the band switch): leaving the page cancels the action
+        (r'( +)// if the page is changed then execute immediately\n +_execute\(\)\n +_close\(\)\n',
+         r'\1cancel() ' + SAFE + '\n', 1),
+        # ... and so does destroying a running popup (app closed, page removed)
+        (r'(Component\.onDestruction: \{\n +if \(_countdown\.running\) \{\n( +))_execute\(\)\n',
+         r'\1_countdown.stop(); canceled() ' + SAFE + '\n', 1),
+    ],
+    "RemorseItem.qml": [
+        (r'( +)// if the page is changed then execute immediately\n +_execute\(false\)\n',
+         r'\1cancel() ' + SAFE + '\n', 1),
+        (r'(Component\.onDestruction: \{\n +if \(_countdown\.running\) \{\n( +))_execute\(false\)\n',
+         r'\1_countdown.stop(); canceled() ' + SAFE + '\n', 1),
     ],
     "private/TabBar.qml": [
         (r'(&& _tabView\._page\.orientation == Orientation\.Portrait)\n',
