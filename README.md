@@ -2,7 +2,9 @@
 
 Hides the notch of the Jolla C2 / J2 (Sailfish OS 5.2) behind a black band, switchable from the top menu ("Notch ausblenden"). Done as a small hand-made patch, without Patchmanager.
 
-It also makes Silica's remorse timers safe, always and independent of the switch: an interrupted countdown cancels the action instead of running it at once (see "Safe remorse" below).
+It also contains a second, independent fix that is always active: **safe remorse**. In stock Sailfish OS an interrupted remorse countdown ("Deleting" with a timer) carries out the action at once; with this patch it cancels it. See [Safe remorse](#safe-remorse) below.
+
+Patches system files of Sailfish OS; use at your own risk, and run `install.sh` again after every OS update. Unofficial, not affiliated with Jolla.
 
 ## What it changes
 
@@ -16,9 +18,26 @@ It also makes Silica's remorse timers safe, always and independent of the switch
 
 6. **Apps started as root with root's environment** (File Browser (Root), which runs `su -c` with `XDG_RUNTIME_DIR=/run/user/0`): they read root's dconf, where the toggle key is not set, so they were not shifted. dconf first reads `$XDG_RUNTIME_DIR/dconf/profile`, and that launcher uses `/run/user/0`. `install.sh` writes `/etc/dconf/notchband-root.profile` (the normal profile plus a one-key database as a lower `file-db` layer) and a tmpfiles rule (`/etc/tmpfiles.d/notchband-root-dconf.conf`) that links it there at every boot. The one-key database (`~/.local/share/notchband/root.db`) is rebuilt by the defaultuser service `notchband-root-sync.service` (`root-sync.sh`, `dconf watch`) whenever the toggle changes. Root apps see the toggle as it was when they started, and only that key: the rest of defaultuser's settings stay out, so e.g. File Browser (Root) keeps its standard ambience colour. After `uninstall.sh`, stop the service with `systemctl --user stop notchband-root-sync` (as defaultuser) or reboot. Not needed for root@tIDE: its launcher only calls setuid and keeps defaultuser's environment, so it reads defaultuser's dconf directly (toggle live, user ambience).
 
-7. **Safe remorse** (`RemorsePopup.qml`, `RemorseItem.qml`, also done by `silica_patch.py`, always active): Silica runs a remorse action ("Deleting" with a countdown) at once when the countdown is interrupted: when the page is left (back or forward) or when the banner is destroyed (app closed, page removed, list entry gone). With the patch these interruptions cancel the action and emit `canceled`, so only a countdown that runs out (or a swipe on the banner) deletes. Starting a second remorse in a grid (GridItem) still triggers the first one, as that is a deliberate second delete. Checked against the apps on the J2 (2026-12-22): system apps start their navigation inside the remorse callback, so they keep working; Fernschreiber's "Leave chat" no longer happens when its page is left during the countdown. `tools/test-safe-remorse.qml` interrupts both kinds and logs what ran.
+7. **Safe remorse** (`RemorsePopup.qml`, `RemorseItem.qml`, also done by `silica_patch.py`, always active): see [Safe remorse](#safe-remorse).
 
 Not shifted: Android apps, WebView and other non-Silica apps, full-screen pages (video, images) and the home screen. On full-screen pages (`CutoutMode.FullScreen`) only the page-stack indicator moves below the band in portrait (Page property `_notchBandTop`, which ignores the cutout mode). Apps with full-screen content can read the dconf key themselves and lay out around the band, as the video players Flimmer and Mattscheibe do (margin of `Screen.topCutout.y + Screen.topCutout.height` on the band's side: left in Landscape, right in LandscapeInverted).
+
+## Safe remorse
+
+**The problem.** Sailfish OS asks for no confirmation before deleting. Instead it shows a remorse banner ("Deleting" with a countdown of a few seconds) that can be tapped to undo. In stock Silica (`RemorsePopup` and `RemorseItem`), the action does not wait for the countdown when it is interrupted: it is **carried out at once** when
+
+- the page is left during the countdown (back swipe, or a new page pushed on top), or
+- the banner is destroyed during the countdown: the app is closed, the page is removed, or the list entry the banner belongs to disappears (e.g. the list is refreshed).
+
+So swiping back or closing the app, the usual ways of "getting out", delete the file, message or chat instead of keeping it. Several apps use the remorse timer as their only safety net.
+
+**The fix.** `silica_patch.py` changes those two places in `RemorsePopup.qml` and `RemorseItem.qml`: an interruption now calls `cancel()` (or stops the countdown and emits `canceled`), exactly as if the user had tapped the banner. The action runs only when the countdown runs out, or when the user swipes the banner away to confirm it early. It applies to every Silica app, independent of the notch band switch.
+
+**What still triggers.** Starting a second remorse on another entry of a grid (`GridItem`) still carries out the first one, as in stock Silica: the user has deliberately started a second delete.
+
+**Tested** on the J2 (2026-12-22) with the apps installed there: system apps start their navigation inside the remorse callback, so they keep working; in Fernschreiber "Leave chat" no longer happens when the page is left during the countdown. `tools/test-safe-remorse.qml` interrupts both kinds of remorse in both ways and logs what ran.
+
+Apps can rely on it only where this patch is installed; on a stock system the old behaviour applies. `uninstall.sh` restores the original files.
 
 ## Install
 
@@ -48,3 +67,7 @@ It removes the marked band lines and the toggle and restores the Silica backups 
 A patched copy is made on the phone as defaultuser with `mkdir -p ~/nbtest/Sailfish && cp -r /usr/lib64/qt5/qml/Sailfish/Silica ~/nbtest/Sailfish/` and `APP_ROOT=/nonexistent python3 silica_patch.py install ~/nbtest/Sailfish/Silica` (the copy includes the saved originals, so changed edits are applied to them; `APP_ROOT` skips the app patches). Run the test with the session environment imported, `QT_LOGGING_TO_CONSOLE=1 QML2_IMPORT_PATH=/home/defaultuser/nbtest qmlscene tools/<test>.qml`, and redirect the output to a file before grepping it. Delete `~/nbtest` afterwards.
 
 Tested with sailfishsilica-qt5 1.2.157 and lipstick-jolla-home-qt5 1.27.18.4 (Sailfish OS 5.2.0.23).
+
+## License
+
+MIT (see `LICENSE`). The scripts edit Jolla's installed files on the phone; no Jolla files are part of this repository.
